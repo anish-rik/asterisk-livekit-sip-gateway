@@ -1,0 +1,107 @@
+; ==============================================================================
+; Asterisk PJSIP Configuration Template (rendered via envsubst at boot)
+; ==============================================================================
+
+[transport-udp]
+type=transport
+protocol=udp
+bind=0.0.0.0:5060
+local_net=10.0.0.0/8
+local_net=172.16.0.0/12
+local_net=192.168.0.0/16
+${EXTERNAL_MEDIA_LINE}
+${EXTERNAL_SIGNALING_LINE}
+
+; ------------------------------------------------------------------------------
+; Local Softphone Extension 1001 (e.g. Zoiper)
+; ------------------------------------------------------------------------------
+[1001]
+type=endpoint
+transport=transport-udp
+context=from-internal
+disallow=all
+allow=ulaw,alaw,opus
+dtmf_mode=rfc4733
+direct_media=no
+rtp_symmetric=yes
+force_rport=yes
+rewrite_contact=yes
+auth=1001-auth
+aors=1001-aor
+
+[1001-auth]
+type=auth
+auth_type=userpass
+username=1001
+password=${EXT_1001_PASSWORD}
+
+[1001-aor]
+type=aor
+max_contacts=2
+remove_existing=yes
+qualify_frequency=60
+
+; ------------------------------------------------------------------------------
+; Local Softphone Extension 1002 (Human Escalation Target, e.g. Linphone)
+; ------------------------------------------------------------------------------
+[1002]
+type=endpoint
+transport=transport-udp
+context=from-internal
+disallow=all
+allow=ulaw,alaw,opus
+dtmf_mode=rfc4733
+direct_media=no
+rtp_symmetric=yes
+force_rport=yes
+rewrite_contact=yes
+auth=1002-auth
+aors=1002-aor
+
+[1002-auth]
+type=auth
+auth_type=userpass
+username=1002
+password=${EXT_1002_PASSWORD}
+
+[1002-aor]
+type=aor
+max_contacts=2
+remove_existing=yes
+qualify_frequency=60
+
+; ------------------------------------------------------------------------------
+; LiveKit Cloud SIP Trunk
+; ------------------------------------------------------------------------------
+[livekit-trunk]
+type=endpoint
+transport=transport-udp
+context=from-livekit
+transfer_context=from-livekit-transfer
+allow_transfer=yes
+direct_media=no
+dtmf_mode=rfc4733
+disallow=all
+allow=ulaw,alaw,opus
+; Outbound auth ONLY: do NOT set inbound auth= so Asterisk does not challenge
+; LiveKit's inbound SIP REFER with 401 Unauthorized.
+outbound_auth=livekit-auth
+aors=livekit-aor
+from_domain=${LIVEKIT_SIP_DOMAIN}
+
+[livekit-auth]
+type=auth
+auth_type=userpass
+username=${LIVEKIT_SIP_USERNAME}
+password=${LIVEKIT_SIP_PASSWORD}
+
+[livekit-aor]
+type=aor
+contact=sip:${LIVEKIT_SIP_DOMAIN}:5060
+qualify_frequency=30
+
+[livekit-identify]
+type=identify
+endpoint=livekit-trunk
+match=${LIVEKIT_SIP_DOMAIN}
+srv_lookups=yes

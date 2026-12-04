@@ -1,0 +1,51 @@
+; ==============================================================================
+; Asterisk Dialplan Configuration Template (rendered via envsubst at boot)
+; ==============================================================================
+
+[general]
+static=yes
+writeprotect=no
+
+; ------------------------------------------------------------------------------
+; Pre-Dial Subroutine: Inject Custom X-Headers on Outbound INVITE
+; ------------------------------------------------------------------------------
+[add-sip-headers]
+exten => s,1,NoOp(Injecting custom X-headers for caller ${ARG1})
+ same => n,Set(PJSIP_HEADER(add,X-Customer-Tier)=Enterprise)
+ same => n,Set(PJSIP_HEADER(add,X-Orig-Caller)=${ARG1})
+ same => n,Return()
+
+; ------------------------------------------------------------------------------
+; Internal Softphone Context (1001, 1002, and 500 -> LiveKit)
+; ------------------------------------------------------------------------------
+[from-internal]
+exten => _100X,1,NoOp(Internal call from ${CALLERID(num)} to ${EXTEN})
+ same => n,Dial(PJSIP/${EXTEN},30)
+ same => n,Hangup()
+
+exten => 500,1,NoOp(Routing call from ${CALLERID(num)} to LiveKit SIP trunk)
+ same => n,Answer()
+ same => n,Set(PJSIP_TRANSFER_HANDLING()=core)
+ same => n,Dial(PJSIP/${LIVEKIT_DISPATCH_DID}@livekit-trunk,60,b(add-sip-headers^s^1(${CALLERID(num)})))
+ same => n,NoOp(LiveKit call ended: DIALSTATUS=${DIALSTATUS} HANGUPCAUSE=${HANGUPCAUSE})
+ same => n,Hangup()
+
+; ------------------------------------------------------------------------------
+; LiveKit Inbound Context (Non-transfer inbound calls from LiveKit trunk)
+; ------------------------------------------------------------------------------
+[from-livekit]
+exten => _100X,1,NoOp(Inbound call from LiveKit to extension ${EXTEN})
+ same => n,Dial(PJSIP/${EXTEN},30)
+ same => n,Hangup()
+
+; ------------------------------------------------------------------------------
+; LiveKit RFC 3515 SIP REFER Transfer Context
+; ------------------------------------------------------------------------------
+[from-livekit-transfer]
+exten => 1002,1,NoOp(Escalating SIP REFER cold transfer to human agent 1002)
+ same => n,Dial(PJSIP/1002,30)
+ same => n,Hangup()
+
+exten => i,1,NoOp(Invalid transfer target ${INVALID_EXTEN}, routing safely to 1002)
+ same => n,Dial(PJSIP/1002,30)
+ same => n,Hangup()
