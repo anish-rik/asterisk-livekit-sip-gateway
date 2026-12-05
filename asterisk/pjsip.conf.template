@@ -77,7 +77,6 @@ qualify_frequency=60
 type=endpoint
 transport=transport-udp
 context=from-livekit
-transfer_context=from-livekit-transfer
 allow_transfer=yes
 direct_media=no
 dtmf_mode=rfc4733

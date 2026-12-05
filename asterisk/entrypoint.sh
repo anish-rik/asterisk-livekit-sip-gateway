@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Strip accidental sip:/sips: URI scheme from LIVEKIT_SIP_DOMAIN if present
+if [ -n "${LIVEKIT_SIP_DOMAIN:-}" ]; then
+    LIVEKIT_SIP_DOMAIN="${LIVEKIT_SIP_DOMAIN#sip:}"
+    LIVEKIT_SIP_DOMAIN="${LIVEKIT_SIP_DOMAIN#sips:}"
+    export LIVEKIT_SIP_DOMAIN
+fi
+
 # Conditionally inject external NAT addresses when ASTERISK_PUBLIC_IP is set and not 0.0.0.0
 if [ -n "${ASTERISK_PUBLIC_IP:-}" ] && [ "${ASTERISK_PUBLIC_IP}" != "0.0.0.0" ]; then
     export EXTERNAL_MEDIA_LINE="external_media_address=${ASTERISK_PUBLIC_IP}"
