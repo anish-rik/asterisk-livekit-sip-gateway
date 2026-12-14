@@ -15,7 +15,7 @@ from livekit.agents import (
     cli,
     function_tool,
 )
-from livekit.plugins import deepgram, openai, silero
+from livekit.plugins import deepgram, google, openai, silero
 
 # Load environment variables from repository root .env if present
 load_dotenv(dotenv_path=Path(__file__).resolve().parent.parent / ".env")
@@ -27,9 +27,48 @@ logger.setLevel(logging.INFO)
 TwirpError = getattr(api, "TwirpError", Exception)
 
 
+def _build_llm():
+    """Select an LLM from env, supporting free-tier Groq/Gemini and OpenAI-compatible endpoints."""
+    groq_key = os.getenv("GROQ_API_KEY", "").strip()
+    if groq_key:
+        return openai.LLM(
+            model=os.getenv("LLM_MODEL", "llama-3.3-70b-versatile"),
+            base_url="https://api.groq.com/openai/v1",
+            api_key=groq_key,
+        )
+
+    gemini_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+    if gemini_key:
+        return google.LLM(
+            model=os.getenv("LLM_MODEL", "gemini-3.5-flash-lite"),
+            api_key=gemini_key,
+        )
+
+    llm_base_url = os.getenv("LLM_BASE_URL", "").strip()
+    if llm_base_url:
+        return openai.LLM(
+            model=os.getenv("LLM_MODEL", "llama3.2"),
+            base_url=llm_base_url,
+            api_key=os.getenv("LLM_API_KEY", "ollama"),
+        )
+
+    return openai.LLM(model=os.getenv("LLM_MODEL", "gpt-4o-mini"))
+
+
 def _get_sip_attr(attributes: dict[str, str], key: str, default: str) -> str:
-    """Read a SIP attribute checking both raw X-* and LiveKit prefixed keys."""
-    for candidate in (key, f"lk.sip.{key}", f"sip.{key}", key.lower()):
+    """Read a SIP attribute checking raw X-*, sip.h.*, lk.sip.*, and stripped keys."""
+    stripped = key[2:] if key.lower().startswith("x-") else key
+    candidates = (
+        key,
+        key.lower(),
+        f"sip.h.{key}",
+        f"sip.h.{key.lower()}",
+        f"lk.sip.{key}",
+        f"sip.{key}",
+        stripped,
+        stripped.lower(),
+    )
+    for candidate in candidates:
         value = attributes.get(candidate)
         if value:
             return value
@@ -138,6 +177,7 @@ async def entrypoint(ctx: JobContext) -> None:
     sip_participant = await _wait_for_sip_participant(ctx)
 
     attrs = dict(sip_participant.attributes or {})
+    logger.info("SIP participant attributes: %s", attrs)
     customer_tier = _get_sip_attr(attrs, "X-Customer-Tier", "Standard")
     orig_caller = _get_sip_attr(attrs, "X-Orig-Caller", sip_participant.identity)
 
@@ -150,8 +190,8 @@ async def entrypoint(ctx: JobContext) -> None:
 
     session = AgentSession(
         stt=deepgram.STT(model="nova-2"),
-        llm=openai.LLM(model="gpt-4o-mini"),
-        tts=openai.TTS(model="tts-1"),
+        llm=_build_llm(),
+        tts=deepgram.TTS(),
         vad=silero.VAD.load(),
     )
 
