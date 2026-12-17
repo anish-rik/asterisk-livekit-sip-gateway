@@ -7,17 +7,33 @@ type=transport
 protocol=udp
 bind=0.0.0.0:5060
 local_net=10.0.0.0/8
-local_net=172.16.0.0/12
 local_net=192.168.0.0/16
 ${EXTERNAL_MEDIA_LINE}
 ${EXTERNAL_SIGNALING_LINE}
 
+[transport-tcp]
+type=transport
+protocol=tcp
+bind=0.0.0.0:5060
+symmetric_transport=yes
+local_net=10.0.0.0/8
+local_net=192.168.0.0/16
+
+[transport-udp-lan]
+type=transport
+protocol=udp
+bind=0.0.0.0:5061
+local_net=10.0.0.0/8
+local_net=192.168.0.0/16
+${EXTERNAL_LAN_MEDIA_LINE}
+${EXTERNAL_LAN_SIGNALING_LINE}
+
 ; ------------------------------------------------------------------------------
-; Local Softphone Extension 1001 (e.g. Zoiper)
+; Local Softphone Extension 1001 (e.g. Zoiper / MicroSIP)
 ; ------------------------------------------------------------------------------
 [1001]
 type=endpoint
-transport=transport-udp
+transport=transport-udp-lan
 context=from-internal
 disallow=all
 allow=ulaw,alaw,opus
@@ -46,7 +62,7 @@ qualify_frequency=60
 ; ------------------------------------------------------------------------------
 [1002]
 type=endpoint
-transport=transport-udp
+transport=transport-udp-lan
 context=from-internal
 disallow=all
 allow=ulaw,alaw,opus
@@ -75,10 +91,13 @@ qualify_frequency=60
 ; ------------------------------------------------------------------------------
 [livekit-trunk]
 type=endpoint
-transport=transport-udp
+transport=transport-tcp
 context=from-livekit
 allow_transfer=yes
 direct_media=no
+rtp_symmetric=yes
+force_rport=yes
+rewrite_contact=yes
 dtmf_mode=rfc4733
 disallow=all
 allow=ulaw,alaw,opus
@@ -96,8 +115,8 @@ password=${LIVEKIT_SIP_PASSWORD}
 
 [livekit-aor]
 type=aor
-contact=sip:${LIVEKIT_SIP_DOMAIN}:5060
-qualify_frequency=30
+contact=sip:${LIVEKIT_SIP_DOMAIN}:5060;transport=tcp
+qualify_frequency=0
 
 [livekit-identify]
 type=identify

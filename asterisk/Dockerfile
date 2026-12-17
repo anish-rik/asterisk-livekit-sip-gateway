@@ -30,6 +30,7 @@ RUN sed -i 's/\r$//' /entrypoint.sh /etc/asterisk/*.conf /etc/asterisk/templates
     chown -R asterisk:asterisk /etc/asterisk /var/lib/asterisk /var/log/asterisk /var/spool/asterisk
 
 EXPOSE 5060/udp
+EXPOSE 5061/udp
 EXPOSE 10000-10100/udp
 
 ENTRYPOINT ["/entrypoint.sh"]

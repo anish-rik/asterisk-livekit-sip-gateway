@@ -179,7 +179,9 @@ async def entrypoint(ctx: JobContext) -> None:
     attrs = dict(sip_participant.attributes or {})
     logger.info("SIP participant attributes: %s", attrs)
     customer_tier = _get_sip_attr(attrs, "X-Customer-Tier", "Standard")
-    orig_caller = _get_sip_attr(attrs, "X-Orig-Caller", sip_participant.identity)
+    orig_caller = _get_sip_attr(
+        attrs, "X-Orig-Caller", attrs.get("sip.phoneNumber", sip_participant.identity)
+    )
 
     logger.info(
         "SIP participant connected: identity=%s, X-Customer-Tier=%s, X-Orig-Caller=%s",
